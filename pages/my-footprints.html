@@ -1,0 +1,38 @@
+<div class="page-container">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+    <h2>我的足迹</h2>
+    <button id="addFootprintBtn" class="btn-primary" style="padding:8px 16px;font-size:14px;">+ 添加足迹</button>
+  </div>
+  <div id="footprintsList"></div>
+</div>
+
+<div id="addFootprintModal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;padding:20px;">
+  <div class="card" style="width:100%;max-width:400px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3>添加旅行足迹</h3>
+      <button id="closeModalBtn" style="background:none;border:none;cursor:pointer;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:24px;height:24px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="display:block;margin-bottom:8px;">选择景点</label>
+      <select id="spotSelect" class="input-field"><option value="">请选择景点</option></select>
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="display:block;margin-bottom:8px;">参观日期</label>
+      <input type="date" id="visitDateInput" class="input-field">
+    </div>
+    <div style="margin-bottom:20px;">
+      <label style="display:block;margin-bottom:8px;">旅行笔记</label>
+      <textarea id="footprintNote" class="input-field" rows="3" placeholder="记录这次旅行的感受"></textarea>
+    </div>
+    <button id="submitFootprintBtn" class="btn-primary" style="width:100%;">保存足迹</button>
+  </div>
+</div>
+
+<div class="bottom-nav">
+  <a href="#/home" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>首页</span></a>
+  <a href="#/my-footprints" class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>足迹</span></a>
+  <a href="#/favorites" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span>收藏</span></a>
+  <a href="#/profile" class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>我的</span></a>
+</div>

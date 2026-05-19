@@ -1,0 +1,24 @@
+<div class="page-container">
+  <div style="display:flex;align-items:center;margin-bottom:24px;">
+    <button onclick="router.navigate('/profile')" style="background:none;border:none;cursor:pointer;margin-right:16px;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:24px;height:24px;"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <h2>编辑资料</h2>
+  </div>
+  <div class="card">
+    <div style="text-align:center;margin-bottom:24px;">
+      <img id="avatarPreview" src="https://via.placeholder.com/100" alt="头像预览" style="width:100px;height:100px;border-radius:50%;object-fit:cover;margin-bottom:12px;border:3px solid #4ECDC4;">
+      <input type="file" id="avatarInput" accept="image/*" style="display:none;">
+      <button id="uploadAvatarBtn" class="btn-secondary">更换头像</button>
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="display:block;margin-bottom:8px;">用户名</label>
+      <input type="text" id="usernameInput" class="input-field" placeholder="请输入用户名">
+    </div>
+    <div style="margin-bottom:24px;">
+      <label style="display:block;margin-bottom:8px;">个人简介</label>
+      <textarea id="bioInput" class="input-field" rows="3" placeholder="介绍一下自己吧"></textarea>
+    </div>
+    <button id="saveBtn" class="btn-primary" style="width:100%;">保存修改</button>
+  </div>
+</div>

@@ -1,0 +1,34 @@
+<div class="page-container">
+  <div style="display:flex;align-items:center;margin-bottom:24px;">
+    <button onclick="router.navigate('/profile')" style="background:none;border:none;cursor:pointer;margin-right:16px;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:24px;height:24px;"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <h2>设置</h2>
+  </div>
+  <div class="card">
+    <div class="menu-item">
+      <span>深色模式</span>
+      <label class="switch">
+        <input type="checkbox" id="darkModeToggle">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="menu-item" onclick="window.clearCache()">
+      <span>清除缓存</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;margin-left:auto;"><polyline points="9 18 15 12 9 6"/></svg>
+    </div>
+    <div class="menu-item" onclick="router.navigate('/feedback')">
+      <span>意见反馈</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;margin-left:auto;"><polyline points="9 18 15 12 9 6"/></svg>
+    </div>
+    <div class="menu-item" onclick="router.navigate('/terms')">
+      <span>用户协议</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;margin-left:auto;"><polyline points="9 18 15 12 9 6"/></svg>
+    </div>
+    <div class="menu-item" onclick="router.navigate('/privacy')">
+      <span>隐私政策</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;margin-left:auto;"><polyline points="9 18 15 12 9 6"/></svg>
+    </div>
+  </div>
+  <button onclick="window.logout()" class="btn-secondary" style="width:100%;margin-top:20px;color:#FF6B6B;border-color:#FF6B6B;">退出登录</button>
+</div>

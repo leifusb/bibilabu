@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D地球名胜古迹展示系统</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: linear-gradient(to bottom, #000428, #004e92);
+            font-family: 'Microsoft YaHei', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        
+        #container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            max-width: 90%;
+            max-height: 90%;
+        }
+        
+        #earth-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+        
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            z-index: 100;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 14px;
+            pointer-events: none;
+        }
+        
+        .marker {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            font-size: 20px;
+            line-height: 24px;
+            text-align: center;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            display: none;
+            z-index: 10;
+            transition: transform 0.2s ease;
+            filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.8));
+        }
+        
+        .marker:hover {
+            transform: translate(-50%, -50%) scale(1.4);
+        }
+        
+        .marker-label {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            transform: translate(-50%, 15px);
+            display: none;
+            pointer-events: none;
+            z-index: 9;
+        }
+        
+        .marker:hover .marker-label {
+            display: block;
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 18px;
+            z-index: 200;
+            text-align: center;
+        }
+        
+        #instructions {
+            position: absolute;
+            bottom: 10px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: white;
+            font-size: 14px;
+            z-index: 100;
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 8px;
+        }
+        
+        /* 弹窗样式 */
+        #popup-overlay {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        #popup-box {
+            background: linear-gradient(to bottom, #1a2980, #26d0ce);
+            border-radius: 10px;
+            padding: 20px;
+            width: 300px;
+            text-align: center;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            color: white;
+        }
+        
+        #popup-title {
+            font-size: 18px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        
+        #popup-buttons {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+        }
+        
+        .popup-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+        
+        #yes-btn {
+            background-color: #4CAF50;
+            color: white;
+        }
+        
+        #no-btn {
+            background-color: #f44336;
+            color: white;
+        }
+        
+        .popup-btn:hover {
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="earth-container"></div>
+        <div id="info">3D地球名胜古迹展示系统</div>
+        <div id="instructions">鼠标拖拽旋转地球 | 滚轮缩放 | 点击标记查看详情</div>
+        <div id="loading">正在加载地球模型...</div>
+        
+        <!-- 弹窗 -->
+        <div id="popup-overlay">
+            <div id="popup-box">
+                <div id="popup-title">是否查看详细网站？</div>
+                <div id="popup-buttons">
+                    <button class="popup-btn" id="yes-btn">是</button>
+                    <button class="popup-btn" id="no-btn">否</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+    
+    <script>
+        // 地球半径
+        const EARTH_RADIUS = 50;
+        
+        // 初始化场景
+        let scene, camera, renderer, earth, controls;
+        let markers = [];
+        let raycaster = new THREE.Raycaster();
+        let mouse = new THREE.Vector2();
+        let container = document.getElementById('earth-container');
+        let currentLandmarkUrl = null; // 当前点击的地标URL
+        
+        // 名胜古迹数据（包含emoji和百度百科链接）
+        const landmarks = [
+            { name: "长城", lat: 40.4319, lng: 116.5704, emoji: "🏰", url: "https://baike.baidu.com/item/%E9%95%BF%E5%9F%8E" },
+            { name: "紫禁城", lat: 39.916, lng: 116.3972, emoji: "🏯", url: "https://baike.baidu.com/item/%E7%B4%AB%E7%A6%81%E5%9F%8E" },
+            { name: "天坛", lat: 39.8812, lng: 116.4072, emoji: "🏛️", url: "https://baike.baidu.com/item/%E5%A4%A9%E5%9D%9B" },
+            { name: "兵马俑", lat: 34.3853, lng: 109.2633, emoji: "🗿", url: "https://baike.baidu.com/item/%E7%A7%A6%E5%A7%8B%E7%9A%87%E5%85%B5%E9%A9%AC%E4%BF%91" },
+            { name: "泰山", lat: 36.2586, lng: 117.1136, emoji: "⛰️", url: "https://baike.baidu.com/item/%E6%B3%B0%E5%B1%B1" },
+            { name: "黄山", lat: 30.1234, lng: 118.1547, emoji: "⛰️", url: "https://baike.baidu.com/item/%E9%BB%84%E5%B1%B1" },
+            { name: "九寨沟", lat: 33.1509, lng: 103.9169, emoji: "🏞️", url: "https://baike.baidu.com/item/%E4%B9%9D%E5%AF%A8%E6%B2%9F" },
+            { name: "桂林山水", lat: 25.2826, lng: 110.2991, emoji: "🏞️", url: "https://baike.baidu.com/item/%E6%A1%82%E6%9E%97%E5%B1%B1%E6%B0%B4" },
+            { name: "西湖", lat: 30.2429, lng: 120.1435, emoji: "🏞️", url: "https://baike.baidu.com/item/%E8%A5%BF%E6%B9%96" },
+            { name: "布达拉宫", lat: 29.6565, lng: 91.1198, emoji: "🏔️", url: "https://baike.baidu.com/item/%E5%B8%83%E8%BE%BE%E6%8B%89%E5%AE%AB" },
+            { name: "大昭寺", lat: 29.6578, lng: 91.1314, emoji: "🏛️", url: "https://baike.baidu.com/item/%E5%A4%A7%E6%98%AD%E5%AF%BA" },
+            { name: "乐山大佛", lat: 29.5517, lng: 103.7659, emoji: "🗿", url: "https://baike.baidu.com/item/%E4%B9%90%E5%B1%B1%E5%A4%A7%E4%BD%9B" },
+            { name: "峨眉山", lat: 29.5264, lng: 103.3403, emoji: "⛰️", url: "https://baike.baidu.com/item/%E5%8D%8E%E7%9C%89%E5%B1%B1" },
+            { name: "武当山", lat: 32.4136, lng: 111.0415, emoji: "⛰️", url: "https://baike.baidu.com/item/%E6%AD%A6%E5%BD%93%E5%B1%B1" },
+            { name: "龙门石窟", lat: 34.5498, lng: 112.4702, emoji: "🏛️", url: "https://baike.baidu.com/item/%E9%BE%99%E9%97%A8%E7%9F%B3%E7%AA%9F" },
+            { name: "云冈石窟", lat: 40.0859, lng: 113.1648, emoji: "🏛️", url: "https://baike.baidu.com/item/%E4%BA%91%E5%86%88%E7%9F%B3%E7%AA%9F" },
+            { name: "莫高窟", lat: 40.0943, lng: 94.7081, emoji: "🏛️", url: "https://baike.baidu.com/item/%E8%8E%AB%E9%AB%98%E7%AA%9F" },
+            { name: "天山天池", lat: 43.8458, lng: 88.0819, emoji: "🏔️", url: "https://baike.baidu.com/item/%E5%A4%A9%E5%B1%B1%E5%A4%A9%E6%B1%A0" },
+            { name: "喀纳斯湖", lat: 48.7546, lng: 87.0129, emoji: "🏞️", url: "https://baike.baidu.com/item/%E5%96%80%E7%BA%B3%E6%96%AF%E6%B9%96" },
+            { name: "张家界", lat: 29.3544, lng: 110.4039, emoji: "⛰️", url: "https://baike.baidu.com/item/%E5%BC%A0%E5%AE%B6%E7%95%8C%E6%AD%A6%E9%99%B7" },
+            { name: "丽江古城", lat: 26.8794, lng: 100.2154, emoji: "🏘️", url: "https://baike.baidu.com/item/%E4%B8%BD%E6%B1%9F%E5%8F%A4%E5%9F%8E" },
+            { name: "大理古城", lat: 25.6823, lng: 100.1854, emoji: "🏘️", url: "https://baike.baidu.com/item/%E5%A4%A7%E7%90%86%E5%8F%A4%E5%9F%8E" },
+            { name: "西双版纳", lat: 21.9896, lng: 100.7973, emoji: "🌴", url: "https://baike.baidu.com/item/%E8%A5%BF%E5%8F%8C%E7%89%88%E7%BA%B3" },
+            { name: "鼓浪屿", lat: 24.4461, lng: 118.0701, emoji: "🏝️", url: "https://baike.baidu.com/item/%E9%BC%93%E6%B5%AA%E5%B1%BF" },
+            { name: "日月潭", lat: 23.8471, lng: 120.9124, emoji: "🏞️", url: "https://baike.baidu.com/item/%E6%97%A5%E6%9C%88%E6%BD%AD" },
+            { name: "富士山", lat: 35.3606, lng: 138.7278, emoji: "⛰️", url: "https://baike.baidu.com/item/%E5%AF%8C%E5%A3%AB%E5%B1%B1" },
+            { name: "东京塔", lat: 35.6586, lng: 139.7454, emoji: "🗼", url: "https://baike.baidu.com/item/%E4%B8%9C%E4%BA%AC%E5%A1%94" },
+            { name: "清水寺", lat: 34.9949, lng: 135.7858, emoji: "⛩️", url: "https://baike.baidu.com/item/%E6%B8%85%E6%B0%B4%E5%AF%BA" },
+            { name: "金阁寺", lat: 35.0388, lng: 135.7289, emoji: "🏯", url: "https://baike.baidu.com/item/%E9%87%91%E9%98%81%E5%AF%BA" },
+            { name: "奈良东大寺", lat: 34.6848, lng: 135.8332, emoji: "⛩️", url: "https://baike.baidu.com/item/%E4%B8%9C%E5%A4%A7%E5%AF%BA" },
+            { name: "首尔景福宫", lat: 37.5793, lng: 126.9771, emoji: "🏯", url: "https://baike.baidu.com/item/%E6%99%AF%E7%A6%8F%E5%AE%AB" },
+            { name: "泰姬陵", lat: 27.1750, lng: 78.0419, emoji: "🏛️", url: "https://baike.baidu.com/item/%E6%B3%B0%E5%A7%AC%E9%99%B5" },
+            { name: "胡马雍陵", lat: 28.5928, lng: 77.2543, emoji: "🏛️", url: "https://baike.baidu.com/item/%E8%83%A1%E9%A9%AC%E9%9B%8D%E9%99%B5" },
+            { name: "红堡", lat: 28.6562, lng: 77.2410, emoji: "🏰", url: "https://baike.baidu.com/item/%E7%BA%A2%E5%A0%A1" },
+            { name: "吴哥窟", lat: 13.4125, lng: 103.8669, emoji: "🏛️", url: "https://baike.baidu.com/item/%E5%90%B4%E5%93%A5%E7%AA%9F" },
+            { name: "婆罗浮屠", lat: 7.6074, lng: 110.2055, emoji: "🏛️", url: "https://baike.baidu.com/item/%E5%A9%86%E7%BD%97%E6%B5%AE%E5%B1%A0" },
+            { name: "巴厘岛海神庙", lat: 8.3405, lng: 115.0920, emoji: "🏛️", url: "https://baike.baidu.com/item/%E6%B5%B7%E7%A5%9E%E5%BA%99" },
+            { name: "仰光大金塔", lat: 16.7936, lng: 96.1528, emoji: "⛪", url: "https://baike.baidu.com/item/%E5%A4%A7%E9%87%91%E5%A1%94" },
+            { name: "新加坡鱼尾狮", lat: 1.2687, lng: 103.8531, emoji: "🦁", url: "https://baike.baidu.com/item/%E9%B1%BC%E5%B0%BE%E7%8B%AE" },
+            { name: "埃及金字塔", lat: 29.9792, lng: 31.1342, emoji: "🔺", url: "https://baike.baidu.com/item/%E5%9F%83%E5%8F%8A%E9%87%91%E5%AD%97%E5%A1%94" },
+            { name: "狮身人面像", lat: 29.9756, lng: 31.1364, emoji: "狮子", url: "https://baike.baidu.com/item/%E7%8B%AE%E8%BA%AB%E4%BA%BA%E9%9D%A2%E5%83%8F" },
+            { name: "卢克索神庙", lat: 25.7228, lng: 32.6133, emoji: "🏛️", url: "https://baike.baidu.com/item/%E5%8D%A2%E5%85%8B%E7%B4%A2%E7%A5%9E%E5%BA%99" },
+            { name: "阿布辛贝神庙", lat: 22.3766, lng: 31.6351, emoji: "🏛️", url: "https://baike.baidu.com/item/%E9%98%BF%E5%B8%83%E8%BE%9B%E8%B4%9D%E7%A5%9E%E5%BA%99" },
+            { name: "雅典卫城", lat: 37.9715, lng: 23.7257, emoji: "🏛️", url: "https://baike.baidu.com/item/%E5%8D%AB%E5%9F%8E" },
+            { name: "帕特农神庙", lat: 37.9715, lng: 23.7257, emoji: "🏛️", url: "https://baike.baidu.com/item/%E5%B8%95%E7%89%B9%E5%86%9C%E7%A5%9E%E5%BA%99" },
+            { name: "罗马斗兽场", lat: 41.8902, lng: 12.4923, emoji: "🏛️", url: "https://baike.baidu.com/item/%E7%BD%97%E9%A9%AC%E6%96%97%E5%85%BD%E5%9C%BA" },
+            { name: "比萨斜塔", lat: 43.7228, lng: 10.3966, emoji: "🗼", url: "https://baike.baidu.com/item/%E6%AF%94%E8%90%A8%E6%96%9C%E5%A1%94" },
+            { name: "巴黎埃菲尔铁塔", lat: 48.8584, lng: 2.2945, emoji: "🗼", url: "https://baike.baidu.com/item/%E5%9F%83%E8%8F%B2%E5%B0%94%E9%93%81%E5%A1%94" },
+            { name: "巴黎凯旋门", lat: 48.8738, lng: 2.2950, emoji: " Triumphal Arch", url: "https://baike.baidu.com/item/%E5%87%AF%E6%97%8B%E9%97%A8" },
+            { name: "伦敦大本钟", lat: 51.5007, lng: -0.1246, emoji: "🕐", url: "https://baike.baidu.com/item/%E5%A4%A7%E6%9C%AC%E9%92%9F" },
+            { name: "伦敦塔桥", lat: 51.5055, lng: -0.0754, emoji: "🌉", url: "https://baike.baidu.com/item/%E5%A1%94%E6%A1%A5" },
+            { name: "伦敦威斯敏斯特教堂", lat: 51.4994, lng: -0.1270, emoji: "⛪", url: "https://baike.baidu.com/item/%E5%A8%81%E6%96%AF%E6%95%8F%E6%96%AF%E7%89%B9%E5%9B%BD%E7%8E%8B%E5%9B%BD%E6%95%99%E5%A0%82" },
+            { name: "莫斯科红场", lat: 55.7558, lng: 37.6176, emoji: "🏛️", url: "https://baike.baidu.com/item/%E7%BA%A2%E5%9C%BA" },
+            { name: "圣巴西尔大教堂", lat: 55.7536, lng: 37.6215, emoji: "⛪", url: "https://baike.baidu.com/item/%E5%9C%A3%E5%B7%B4%E8%A5%BF%E5%B0%94%E5%A4%A7%E6%95%99%E5%A0%82" },
+            { name: "纽约自由女神像", lat: 40.6892, lng: -74.0445, emoji: "🗽", url: "https://baike.baidu.com/item/%E8%87%AA%E7%94%B1%E5%A5%B3%E7%A5%9E%E5%83%8F" },
+            { name: "纽约帝国大厦", lat: 40.7484, lng: -73.9857, emoji: "🏙️", url: "https://baike.baidu.com/item/%E5%B8%9D%E5%9B%BD%E5%A4%A7%E5%8E%A6" },
+            { name: "华盛顿林肯纪念堂", lat: 38.8893, lng: -77.0507, emoji: "🏛️", url: "https://baike.baidu.com/item/%E6%9E%97%E8%82%AF%E7%BA%AA%E5%BF%B5%E5%A0%82" },
+            { name: "洛杉矶好莱坞", lat: 34.1031, lng: -118.3269, emoji: "🎬", url: "https://baike.baidu.com/item/%E5%A5%BD%E8%8E%B1%E5%9D%9E" },
+            { name: "悉尼歌剧院", lat: -33.8568, lng: 151.2152, emoji: "🎭", url: "https://baike.baidu.com/item/%E6%82%89%E5%B0%BC%E6%AD%8C%E5%89%A7%E9%99%A2" },
+            { name: "悉尼海港大桥", lat: -33.8520, lng: 151.2100, emoji: "🌉", url: "https://baike.baidu.com/item/%E6%82%89%E5%B0%BC%E6%B5%B7%E6%B8%AF%E5%A4%A7%E6%A1%A5" }
+        ];
+
+        // 初始化Three.js场景
+        function init() {
+            // 创建场景
+            scene = new THREE.Scene();
+            
+            // 创建相机
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.z = 150;
+            
+            // 创建渲染器
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+            
+            // 创建星空背景
+            createStarfield();
+            
+            // 创建地球
+            createEarth();
+            
+            // 添加光源（全方位照明，无昼夜效果）
+            addLights();
+            
+            // 添加控制
+            addControls();
+            
+            // 创建标记
+            createMarkers();
+            
+            // 设置弹窗事件
+            setupPopupEvents();
+            
+            // 开始渲染循环
+            animate();
+            
+            // 隐藏加载提示
+            document.getElementById('loading').style.display = 'none';
+            
+            // 监听窗口大小变化
+            window.addEventListener('resize', onWindowResize, false);
+        }
+
+        // 创建星空背景
+        function createStarfield() {
+            const starsGeometry = new THREE.BufferGeometry();
+            const starsMaterial = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 1.5,
+                transparent: true
+            });
+
+            const starsVertices = [];
+            for (let i = 0; i < 10000; i++) {
+                const x = THREE.MathUtils.randFloatSpread(2000);
+                const y = THREE.MathUtils.randFloatSpread(2000);
+                const z = THREE.MathUtils.randFloatSpread(2000);
+                starsVertices.push(x, y, z);
+            }
+
+            starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
+            const starField = new THREE.Points(starsGeometry, starsMaterial);
+            scene.add(starField);
+        }
+
+        // 创建地球
+        function createEarth() {
+            const textureLoader = new THREE.TextureLoader();
+            const earthTexture = textureLoader.load('https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg');
+            const bumpMap = textureLoader.load('https://threejs.org/examples/textures/planets/earth_bump_2048.jpg');
+            const specularMap = textureLoader.load('https://threejs.org/examples/textures/planets/earth_specular_2048.jpg');
+
+            const earthGeometry = new THREE.SphereGeometry(EARTH_RADIUS, 64, 64);
+            const earthMaterial = new THREE.MeshPhongMaterial({
+                map: earthTexture,
+                bumpMap: bumpMap,
+                bumpScale: 0.05,
+                specularMap: specularMap,
+                specular: new THREE.Color(0x333333),
+                shininess: 5
+            });
+
+            earth = new THREE.Mesh(earthGeometry, earthMaterial);
+            scene.add(earth);
+        }
+
+        // 添加光源（全方位照明，无昼夜效果）
+        function addLights() {
+            // 环境光使整个地球均匀照亮
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+            scene.add(ambientLight);
+
+            // 方向光进一步照亮地球
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            directionalLight.position.set(5, 3, 5);
+            scene.add(directionalLight);
+            
+            // 反方向光确保背面也照亮
+            const backLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            backLight.position.set(-5, -3, -5);
+            scene.add(backLight);
+        }
+
+        // 添加控制
+        function addControls() {
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.rotateSpeed = 0.5;
+            
+            // 限制缩放范围
+            controls.minDistance = 70;
+            controls.maxDistance = 300;
+            
+            // 禁止平移
+            controls.enablePan = false;
+        }
+
+        // 创建标记
+        function createMarkers() {
+            for (const landmark of landmarks) {
+                const pos = latLongToVector3(landmark.lat, landmark.lng, EARTH_RADIUS + 0.1);
+                
+                // 创建DOM元素作为标记
+                const marker = document.createElement('div');
+                marker.className = 'marker';
+                marker.innerHTML = landmark.emoji;
+                marker.title = landmark.name;
+                
+                // 创建标签
+                const label = document.createElement('div');
+                label.className = 'marker-label';
+                label.textContent = landmark.name;
+                marker.appendChild(label);
+                
+                container.appendChild(marker);
+                
+                // 保存标记信息
+                markers.push({
+                    element: marker,
+                    position: pos,
+                    name: landmark.name,
+                    url: landmark.url,
+                    emoji: landmark.emoji
+                });
+            }
+        }
+
+        // 将经纬度转换为3D坐标
+        function latLongToVector3(lat, lng, radius) {
+            const phi = (90 - lat) * Math.PI / 180;
+            const theta = (lng + 180) * Math.PI / 180;
+
+            const x = -(radius * Math.sin(phi) * Math.cos(theta));
+            const z = radius * Math.sin(phi) * Math.sin(theta);
+            const y = radius * Math.cos(phi);
+
+            return new THREE.Vector3(x, y, z);
+        }
+
+        // 更新标记可见性
+        function updateMarkerVisibility() {
+            // 根据相机距离决定是否显示标记
+            const shouldShow = camera.position.distanceTo(new THREE.Vector3(0, 0, 0)) < 180;
+            
+            for (const marker of markers) {
+                // 检查点是否在相机前方
+                const vector = marker.position.clone().project(camera);
+                
+                if (shouldShow && vector.z > -1) { // 只显示在相机前方的标记
+                    marker.element.style.display = 'block';
+                    
+                    // 计算DOM元素位置
+                    const x = (vector.x * 0.5 + 0.5) * container.clientWidth;
+                    const y = (-vector.y * 0.5 + 0.5) * container.clientHeight;
+                    
+                    marker.element.style.left = `${x}px`;
+                    marker.element.style.top = `${y}px`;
+                } else {
+                    marker.element.style.display = 'none';
+                }
+            }
+        }
+
+        // 窗口大小调整
+        function onWindowResize() {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        // 动画循环
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // 更新控制器
+            if (controls) {
+                controls.update();
+            }
+            
+            // 更新标记可见性
+            updateMarkerVisibility();
+            
+            renderer.render(scene, camera);
+        }
+
+        // 设置弹窗事件
+        function setupPopupEvents() {
+            const popupOverlay = document.getElementById('popup-overlay');
+            const yesBtn = document.getElementById('yes-btn');
+            const noBtn = document.getElementById('no-btn');
+            
+            // 点击"是"按钮
+            yesBtn.addEventListener('click', function() {
+                if (currentLandmarkUrl) {
+                    // 在新标签页中打开URL
+                    window.open(currentLandmarkUrl, '_blank');
+                }
+                popupOverlay.style.display = 'none';
+            });
+            
+            // 点击"否"按钮或关闭弹窗
+            noBtn.addEventListener('click', function() {
+                popupOverlay.style.display = 'none';
+            });
+            
+            // 点击弹窗外区域关闭弹窗
+            popupOverlay.addEventListener('click', function(e) {
+                if (e.target === popupOverlay) {
+                    popupOverlay.style.display = 'none';
+                }
+            });
+        }
+
+        // 显示弹窗
+        function showPopup(url) {
+            currentLandmarkUrl = url;
+            document.getElementById('popup-overlay').style.display = 'flex';
+        }
+
+        // 启动应用
+        window.onload = init;
+
+        // 为标记添加点击事件监听器
+        container.addEventListener('click', function(e) {
+            if (e.target.classList.contains('marker') || e.target.parentElement.classList.contains('marker')) {
+                const marker = e.target.classList.contains('marker') ? e.target : e.target.parentElement;
+                const landmarkName = marker.title;
+                
+                // 找到对应的URL
+                const landmark = landmarks.find(l => l.name === landmarkName);
+                if (landmark) {
+                    showPopup(landmark.url);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
